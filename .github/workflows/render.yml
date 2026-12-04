@@ -1,0 +1,52 @@
+name: render
+
+on:
+  workflow_dispatch:
+    inputs:
+      composition:
+        description: 'Remotion composition id'
+        required: true
+        default: 'Main'
+      props:
+        description: 'JSON props for the composition'
+        required: false
+        default: '{}'
+      output:
+        description: 'Output path inside the repo'
+        required: false
+        default: 'out/render.mp4'
+
+jobs:
+  render:
+    runs-on: ubuntu-latest          # 4 CPU, 16 GB RAM, free and unlimited on public repos
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Make sure Remotion's headless browser is present
+        run: npx remotion browser ensure
+
+      - name: Render
+        run: |
+          mkdir -p out
+          npx remotion render "${{ inputs.composition }}" "${{ inputs.output }}" \
+            --props='${{ inputs.props }}' \
+            --concurrency=4 \
+            --codec=h264 \
+            --crf=18 \
+            --log=verbose
+
+      - name: Upload the video
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-${{ github.run_number }}
+          path: out/
+          retention-days: 7
